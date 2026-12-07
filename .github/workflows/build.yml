@@ -1,0 +1,94 @@
+name: Sailfish OS mic build
+
+# Reusable workflow: builds one mic image per device env file, in parallel,
+# and uploads the zips to the GitHub release of the tag.
+#
+# The tag is in the form of release-$VERSION-$RELEASE-$EXTRA_NAME
+
+on:
+  workflow_call:
+    inputs:
+      env-files:
+        description: Semicolon separated device env files, e.g. devices/xqcq54.env;devices/xqct54.env
+        type: string
+        default: env.list
+      sdk-version:
+        description: Tag of the coderus/sailfishos-platform-sdk docker image
+        type: string
+        default: 5.0.0.43
+      tag:
+        description: Release tag, defaults to the tag that triggered the caller
+        type: string
+        default: ${{ github.ref_name }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      env-files: ${{ steps.parse.outputs.env-files }}
+      version: ${{ steps.parse.outputs.version }}
+      release: ${{ steps.parse.outputs.release }}
+      extra-name: ${{ steps.parse.outputs.extra-name }}
+
+    steps:
+    - name: Parse tag
+      id: parse
+      env:
+        TAG: ${{ inputs.tag }}
+        ENV_FILES: ${{ inputs.env-files }}
+      run: |
+        VERSION=$(echo "$TAG" | cut -d "-" -f 2)
+        RELEASE=$(echo "$TAG" | cut -d "-" -f 3)
+        EXTRA_NAME=""
+        if [ -n "$(echo "$TAG" | cut -d "-" -f 4-)" ]; then
+            EXTRA_NAME=-$(echo "$TAG" | cut -d "-" -f 4-)
+        fi
+        echo "Building $VERSION $RELEASE$EXTRA_NAME for $ENV_FILES"
+        {
+            echo "version=$VERSION"
+            echo "release=$RELEASE"
+            echo "extra-name=$EXTRA_NAME"
+            echo "env-files=$(echo -n "$ENV_FILES" | jq -R -c 'split(";") | map(select(length > 0))')"
+        } >> "$GITHUB_OUTPUT"
+
+    # Done once here, so that the parallel builds do not race on creating it.
+    - name: Create release
+      env:
+        TAG: ${{ inputs.tag }}
+        GH_REPO: ${{ github.repository }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes ""
+
+  build:
+    needs: prepare
+    name: ${{ matrix.env-file }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        env-file: ${{ fromJSON(needs.prepare.outputs.env-files) }}
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Build mic
+      uses: b100dian/sailfishos-mic-actions@v1
+      with:
+        env-file: ${{ matrix.env-file }}
+        release: ${{ needs.prepare.outputs.release }}
+        version: ${{ needs.prepare.outputs.version }}
+        extra-name: ${{ needs.prepare.outputs.extra-name }}
+        sdk-version: ${{ inputs.sdk-version }}
+
+    - name: Update release
+      env:
+        TAG: ${{ inputs.tag }}
+        GH_REPO: ${{ github.repository }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh release upload "$TAG" output/mic/upload/* --clobber

@@ -1,0 +1,45 @@
+name: Sailfish OS mic image
+description: Creates a Sailfish OS image with mic for one device, described by a docker env file
+
+inputs:
+  env-file:
+    description: Device env file (docker --env-file format, no quotes) with VENDOR, DEVICE, PORT_ARCH, etc.
+    default: env.list
+  release:
+    description: Sailfish OS release, e.g. 5.2.0.22
+    required: true
+  version:
+    description: testing or devel
+    default: testing
+  extra-name:
+    description: Suffix appended to the image names, including the leading dash, e.g. -1
+    default: ''
+  sdk-version:
+    description: Tag of the coderus/sailfishos-platform-sdk docker image
+    default: 5.0.0.43
+  output-dir:
+    description: Directory in the workspace where mic/ is copied
+    default: output
+
+runs:
+  using: composite
+  steps:
+  - name: Build mic
+    shell: bash
+    env:
+      ENV_FILE: ${{ inputs.env-file }}
+      RELEASE: ${{ inputs.release }}
+      VERSION: ${{ inputs.version }}
+      EXTRA_NAME: ${{ inputs.extra-name }}
+      RELEASESDK: ${{ inputs.sdk-version }}
+      OUTPUT_DIR: ${{ inputs.output-dir }}
+      ACTION_PATH: ${{ github.action_path }}
+    run: |
+      mkdir -p "$OUTPUT_DIR"
+      docker run --user root --rm --privileged -v "$ACTION_PATH":/action:ro -v "$PWD/$OUTPUT_DIR":/share --env-file "$ENV_FILE" -e VERSION -e RELEASE -e EXTRA_NAME coderus/sailfishos-platform-sdk:$RELEASESDK /bin/bash -c "
+          set -e ;
+          mkdir -p build ;
+          cd build ;
+          zypper -n in kmod ;
+          /action/scripts/create-image.sh --release \"\$RELEASE\" --version \"\$VERSION\" ;
+          cp -a mic/. /share/mic"

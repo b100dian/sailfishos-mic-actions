@@ -1,0 +1,21 @@
+name: Lint
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Shellcheck
+      run: |
+        shellcheck -S warning -e SC2242 scripts/*.sh
+
+    - name: Actionlint
+      uses: docker://rhysd/actionlint:latest
+      with:
+        args: -color
