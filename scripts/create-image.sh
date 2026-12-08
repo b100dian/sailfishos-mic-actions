@@ -73,7 +73,7 @@ case $VERSION in
 		URL=$REPO/nemo:/devel:/hw:/$VENDOR:/$DEVICE_OR_FAMILY/sailfish_latest_$PORT_ARCH
 		;;
     *)
-	echo "Version (devel or testing) is not specified using --testing option"
+	echo "Version (devel or testing) is not valid, specify it using --version option: VERSION=$VERSION"
     	exit -2
 		;;
 esac

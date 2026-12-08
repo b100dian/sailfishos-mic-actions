@@ -48,6 +48,14 @@ jobs:
         if [ -n "$(echo "$TAG" | cut -d "-" -f 4-)" ]; then
             EXTRA_NAME=-$(echo "$TAG" | cut -d "-" -f 4-)
         fi
+        case $VERSION in
+            testing|devel)
+                ;;
+            *)
+                echo "Tag $TAG is not in the form of release-{testing,devel}-\$RELEASE-\$EXTRA_NAME"
+                exit 1
+                ;;
+        esac
         echo "Building $VERSION $RELEASE$EXTRA_NAME for $ENV_FILES"
         {
             echo "version=$VERSION"
