@@ -75,6 +75,10 @@ Push a tag in the form `release-$VERSION-$RELEASE-$EXTRA_NAME`, e.g.
 its own job and uploads the files in its `mic/upload/`. If the release does
 not exist yet, it is created as a draft.
 
+A manual run (`workflow_dispatch`) builds the given tag. If that tag does not
+exist, nothing is released: the files are kept as workflow artifacts, one per
+env file, which is handy to try a build before tagging it.
+
 ## Caller examples
 
 Single device (`env.list` in the repository root):
@@ -88,6 +92,11 @@ on:
   push:
     tags:
       - release-**-**-**
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build, in the form of release-$VERSION-$RELEASE-$EXTRA_NAME
+        required: true
 
 jobs:
   build:
@@ -96,6 +105,7 @@ jobs:
     uses: b100dian/sailfishos-mic-actions/.github/workflows/build.yml@v1
     with:
       sdk-version: 5.0.0.43
+      tag: ${{ inputs.tag || github.ref_name }}
 ```
 
 ```

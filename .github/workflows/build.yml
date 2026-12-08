@@ -4,6 +4,8 @@ name: Sailfish OS mic build
 # and uploads the zips to the GitHub release of the tag.
 #
 # The tag is in the form of release-$VERSION-$RELEASE-$EXTRA_NAME
+# If the tag does not exist (e.g. a manual run), nothing is released and
+# the images are kept as workflow artifacts instead.
 
 on:
   workflow_call:
@@ -31,6 +33,7 @@ jobs:
       version: ${{ steps.parse.outputs.version }}
       release: ${{ steps.parse.outputs.release }}
       extra-name: ${{ steps.parse.outputs.extra-name }}
+      publish: ${{ steps.release.outputs.publish }}
 
     steps:
     - name: Parse tag
@@ -55,12 +58,19 @@ jobs:
 
     # Done once here, so that the parallel builds do not race on creating it.
     - name: Create release
+      id: release
       env:
         TAG: ${{ inputs.tag }}
         GH_REPO: ${{ github.repository }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
+        if ! gh api "repos/$GH_REPO/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            echo "Tag $TAG does not exist, the images will be kept as workflow artifacts"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+        fi
         gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes ""
+        echo "publish=true" >> "$GITHUB_OUTPUT"
 
   build:
     needs: prepare
@@ -86,9 +96,26 @@ jobs:
         sdk-version: ${{ inputs.sdk-version }}
 
     - name: Update release
+      if: needs.prepare.outputs.publish == 'true'
       env:
         TAG: ${{ inputs.tag }}
         GH_REPO: ${{ github.repository }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         gh release upload "$TAG" output/mic/upload/* --clobber
+
+    - name: Artifact name
+      id: artifact
+      if: needs.prepare.outputs.publish != 'true'
+      env:
+        ENV_FILE: ${{ matrix.env-file }}
+      run: |
+        echo "name=$(basename "$ENV_FILE" .env)" >> "$GITHUB_OUTPUT"
+
+    - name: Keep artifacts
+      if: needs.prepare.outputs.publish != 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.artifact.outputs.name }}
+        path: output/mic/upload/*
+        compression-level: 0
