@@ -95,7 +95,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag to build, in the form of release-$VERSION-$RELEASE-$EXTRA_NAME
+        description: Tag to build, release-{testing,devel}-$RELEASE-$EXTRA_NAME, e.g. release-testing-5.2.0.22-1
         required: true
 
 jobs:

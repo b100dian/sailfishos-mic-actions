@@ -115,19 +115,28 @@ echo "Downloading from $URL/$KICKSTART"
 rm -rf $TMPWORKDIR/rpm/
 curl -fL "$URL/$KICKSTART" --output - | rpm2cpio - | cpio -idmv -D $TMPWORKDIR/rpm/
 
+KS=$TMPWORKDIR/rpm/usr/share/kickstarts/Jolla-\@RELEASE\@-$DEVICE-\@ARCH\@.ks
+# mic names the .packages/.files after the kickstart file, replacing only the tokens
+# used inside it. Newer droid-configs %pack copies Jolla-$VERSION_ID@EXTRA_NAME@-$DEVICE-@ARCH@.*
+if grep -q "@EXTRA_NAME@" $KS; then
+    MICKS=$OUTPUTDIR/Jolla-\@RELEASE\@\@EXTRA_NAME\@-$DEVICE-\@ARCH\@.ks
+else
+    MICKS=$OUTPUTDIR/Jolla-\@RELEASE\@-$DEVICE-\@ARCH\@.ks
+fi
+
 if [ "$PACK_FORMAT" == "gz" ]; then
     # make gz not bz2
-    sed -e "s/\.bz2/\.gz/g" $TMPWORKDIR/rpm/usr/share/kickstarts/Jolla-\@RELEASE\@-$DEVICE-\@ARCH\@.ks > $OUTPUTDIR/Jolla-\@RELEASE\@-$DEVICE-\@ARCH\@.ks
+    sed -e "s/\.bz2/\.gz/g" $KS > $MICKS
 else
-    cp $TMPWORKDIR/rpm/usr/share/kickstarts/Jolla-\@RELEASE\@-$DEVICE-\@ARCH\@.ks $OUTPUTDIR/Jolla-\@RELEASE\@-$DEVICE-\@ARCH\@.ks
+    cp $KS $MICKS
 fi
 
 
-echo "Creating mic with $OUTPUTDIR/Jolla-\@RELEASE\@-$DEVICE-\@ARCH\@.ks "
+echo "Creating mic with $MICKS "
 $SUDO mic create fs $PACK_TO --arch=$PORT_ARCH \
  --tokenmap=ARCH:$PORT_ARCH,RELEASE:$RELEASE,EXTRA_NAME:$EXTRA_NAME,DEVICEMODEL:$DEVICE,RELEASEMAJORMINOR:$RELMAJORMINOR \
  --record-pkgs=name,url --outdir=$OUTPUTDIR/sfe-$DEVICE-$RELEASE$EXTRA_NAME \
- $OUTPUTDIR/Jolla-\@RELEASE\@-$DEVICE-\@ARCH\@.ks
+ $MICKS
 
 MICDIR=$OUTPUTDIR/sfe-$DEVICE-$RELEASE$EXTRA_NAME
 UPLOADDIR=$OUTPUTDIR/upload
